@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'chandu26160@gmail.com';
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'fullName',
+          'mobileNumber',
+          'cityLocation',
+          'propertyType',
+          'monthlyBill',
+          'requiredCapacity',
+          'message',
+          'source',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName',
+          'mobileNumber',
+          'cityLocation',
+          'propertyType',
+          'monthlyBill',
+          'requiredCapacity',
+          'message',
+          'source',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 15 &&
+        data.mobileNumber.matches('^[0-9+\\-\\s]{10,15}$') &&
+        data.cityLocation is string && data.cityLocation.size() >= 2 && data.cityLocation.size() <= 120 &&
+        data.propertyType in ['Home', 'Shop', 'Office', 'Factory', 'Other'] &&
+        data.monthlyBill is string && data.monthlyBill.size() >= 1 && data.monthlyBill.size() <= 40 &&
+        data.requiredCapacity is string && data.requiredCapacity.size() <= 40 &&
+        data.message is string && data.message.size() <= 1000 &&
+        data.source in ['contact_form', 'calculator', 'service_modal', 'callback_request'] &&
+        data.status in ['new', 'contacted', 'site_visit_scheduled', 'proposal_sent', 'closed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'phoneNumber',
+          'whatsappNumber',
+          'email',
+          'officeAddress',
+          'workingHours',
+          'gaMeasurementId',
+          'searchConsoleToken',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'phoneNumber',
+          'whatsappNumber',
+          'email',
+          'officeAddress',
+          'workingHours',
+          'gaMeasurementId',
+          'searchConsoleToken',
+          'updatedAt'
+        ]) &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 20 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 20 &&
+        data.email is string && data.email.size() <= 120 &&
+        data.officeAddress is string && data.officeAddress.size() <= 240 &&
+        data.workingHours is string && data.workingHours.size() <= 120 &&
+        data.gaMeasurementId is string && data.gaMeasurementId.size() <= 40 &&
+        data.searchConsoleToken is string && data.searchConsoleToken.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'customerName',
+          'area',
+          'installationType',
+          'reviewText',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerName',
+          'area',
+          'installationType',
+          'reviewText',
+          'createdAt'
+        ]) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+        data.installationType in ['Residential', 'Commercial', 'Industrial', 'On-Grid'] &&
+        data.reviewText is string && data.reviewText.size() >= 10 && data.reviewText.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    // Customer Enquiries (PII Isolated: public write-only, admin-only reads & updates)
+    match /enquiries/{enquiryId} {
+      allow create: if isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow get: if isValidId(enquiryId) && isVerifiedAdmin();
+
+      allow list: if isVerifiedAdmin();
+
+      allow update: if isVerifiedAdmin() &&
+        isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(enquiryId) && isVerifiedAdmin();
+    }
+
+    // Verified Public Business Settings (readable publicly for 'public' doc; admin-only writes)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'public';
+      allow list: if false;
+
+      allow create: if isVerifiedAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'public' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'public' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'phoneNumber',
+          'whatsappNumber',
+          'email',
+          'officeAddress',
+          'workingHours',
+          'gaMeasurementId',
+          'searchConsoleToken',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedAdmin() && isValidId(settingId) && settingId == 'public';
+    }
+
+    // Verified Customer Reviews (publicly readable; admin-only management)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if request.query.limit <= 50;
+
+      allow create: if isVerifiedAdmin() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isVerifiedAdmin() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName',
+          'area',
+          'installationType',
+          'reviewText'
+        ]);
+
+      allow delete: if isVerifiedAdmin() && isValidId(reviewId);
+    }
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer solar installation enquiry or quote request (contains PII; admin-read only).",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Customer full name."
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9+\\-\\s]{10,15}$",
+          "description": "Customer contact phone number."
+        },
+        "cityLocation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "City, area, or locality for solar installation."
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["Home", "Shop", "Office", "Factory", "Other"],
+          "description": "Type of property."
+        },
+        "monthlyBill": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Approximate monthly electricity bill amount."
+        },
+        "requiredCapacity": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Desired solar system capacity (optional)."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Additional details or requirements."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["contact_form", "calculator", "service_modal", "callback_request"],
+          "description": "Website section where the enquiry originated."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "site_visit_scheduled", "proposal_sent", "closed"],
+          "description": "Lead follow-up workflow status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "fullName",
+        "mobileNumber",
+        "cityLocation",
+        "propertyType",
+        "monthlyBill",
+        "requiredCapacity",
+        "message",
+        "source",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Verified public business contact and analytics configuration managed exclusively by the owner.",
+      "type": "object",
+      "properties": {
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Verified business telephone number."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Verified WhatsApp business number (country code digits)."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Verified business email address."
+        },
+        "officeAddress": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Verified street address in Indore."
+        },
+        "workingHours": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Business operating hours."
+        },
+        "gaMeasurementId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Optional Google Analytics GA4 Measurement ID."
+        },
+        "searchConsoleToken": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Optional Google Search Console verification token."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "phoneNumber",
+        "whatsappNumber",
+        "email",
+        "officeAddress",
+        "workingHours",
+        "gaMeasurementId",
+        "searchConsoleToken",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer testimonial published by the business owner.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Verified customer name."
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Locality or city."
+        },
+        "installationType": {
+          "type": "string",
+          "enum": ["Residential", "Commercial", "Industrial", "On-Grid"],
+          "description": "Category of installation."
+        },
+        "reviewText": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600,
+          "description": "Authentic review content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "customerName",
+        "area",
+        "installationType",
+        "reviewText",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Public write-only customer quote submissions; strictly admin-only read, list, update, and delete."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Publicly readable verified business contact details document ('public'); strictly admin-only writes."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Verified customer testimonials publicly readable; strictly admin-only create, update, and delete."
+    }
+  }
+}
